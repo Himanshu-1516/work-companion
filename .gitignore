@@ -1,0 +1,12 @@
+# build output
+src-tauri/target/
+src-tauri/gen/
+node_modules/
+# never commit a real database or a backup of one
+*.db
+*.db-wal
+*.db-shm
+*.bak
+memory.db.new
+.DS_Store
+# NOTE: do commit src-tauri/Cargo.lock once the first build works (it is an application, not a library).

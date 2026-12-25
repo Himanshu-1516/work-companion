@@ -1,0 +1,22 @@
+[package]
+name = "work-companion"
+version = "0.8.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+serde = { version = "1", features = ["derive"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+keyring = { version = "3", features = ["windows-native"] }
+getrandom = "0.2"
+
+[features]
+# Opt-in: cargo tauri build --features encrypted   (needs OpenSSL to build SQLCipher, see README)
+encrypted = ["rusqlite/bundled-sqlcipher-vendored-openssl"]

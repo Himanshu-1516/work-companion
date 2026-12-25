@@ -1,0 +1,92 @@
+# Work Companion CI. Because most of the Rust has never been compiled on Windows, this is what tells you whether it builds.
+# Push this folder to a GitHub repository, open the Actions tab, and read the first red step. Nothing to install locally.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Fast, no Rust: the interface (fake DOM + mocked backend) and the logic that runs on real SQLite. ~190 checks.
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python tests/run_all.py
+
+  # Does the Rust compile on Windows, and do its own unit tests pass (matching, start-an-app safety, header detection, recovery)?
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: cargo test
+        working-directory: src-tauri
+        run: cargo test
+      - name: "clippy (advisory, warnings are expected in never-compiled code)"
+        continue-on-error: true
+        working-directory: src-tauri
+        run: cargo clippy --all-targets
+
+  # The installer you actually run. Per-user (no administrator prompt), built with the default, unencrypted database.
+  installer:
+    needs: [tests, rust]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Build the installer
+        run: npx --yes @tauri-apps/cli@2 build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: work-companion-installer
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # Experimental: builds SQLCipher (needs OpenSSL) and runs the real cipher tests: wrong key refused, nothing readable in the file,
+  # plain->encrypted->plain round trip, and the file swap under Windows file locking. Allowed to fail without turning the run red.
+  encrypted:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - uses: shogo82148/actions-setup-perl@v1
+        with: { distribution: strawberry }
+      - uses: ilammy/setup-nasm@v1
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: cipher tests
+        working-directory: src-tauri
+        run: cargo test --features encrypted
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the encrypted installer
+        run: npx --yes @tauri-apps/cli@2 build --features encrypted
+      - uses: actions/upload-artifact@v4
+        with:
+          name: work-companion-installer-encrypted
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

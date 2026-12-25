@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Work Companion</title>
+<style>
+/* Tokens. --g1/--g2 are the current project's colour, set from JS. */
+:root{--g1:#d6b57a;--g2:#b8924f;--bg:#0d0e12;--sb:rgba(19,20,26,.94);--pg:#13141a;--sf:#1b1d25;--el:rgba(255,255,255,.07);--tx:#eceae4;--mu:#a09e97;--bd:rgba(255,255,255,.09);--ac:var(--g1);--on:#17130a;--ok:#7fd1a8;--wn:#e0a458;--sh:0 30px 90px rgba(0,0,0,.7);color-scheme:dark}
+:root[data-theme="light"]{--bg:#e9ebef;--sb:rgba(250,251,252,.95);--pg:#f7f8fa;--sf:#fff;--el:rgba(20,22,30,.06);--tx:#17181d;--mu:#5d606a;--bd:rgba(20,22,30,.11);--ac:color-mix(in srgb,var(--g2) 62%,#000);--ok:#1f7350;--wn:#955300;--sh:0 30px 80px rgba(30,35,50,.2);color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(60% 60% at 90% 90%,color-mix(in srgb,var(--g1) 10%,transparent),transparent 70%),var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+h1,h2,h3,.hn b{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif}
+body.native{background:transparent}body.native #desk{display:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;transition:background .15s,filter .15s,transform .1s}
+button:hover:not(:disabled){filter:brightness(1.1)}button:active:not(:disabled){transform:scale(.97)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:8px}
+
+/* Browser-only stand-in desktop */
+#desk{position:fixed;inset:0;display:grid;place-items:center}
+#win{width:min(620px,78vw);height:min(380px,56vh);border-radius:12px;background:var(--sf);border:1px solid var(--bd);box-shadow:var(--sh)}
+#win .tb{padding:12px 16px;font-size:13px;color:var(--mu)}
+#hint{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);text-align:center;color:var(--mu);width:min(460px,86vw)}
+#hint b{color:var(--tx)}#hint button{margin-top:12px;padding:10px 22px;border-radius:10px;background:var(--g1);color:var(--on);font-weight:600}
+#edge{position:fixed;left:0;top:0;bottom:0;width:8px;z-index:5}
+#edge::after{content:"";position:absolute;left:1px;top:38%;bottom:38%;width:3px;border-radius:3px;background:var(--g1)}
+
+/* Sidebar and pages */
+#sb{position:fixed;z-index:10;left:10px;top:10px;bottom:10px;width:min(396px,calc(100vw - 20px));background:var(--sb);backdrop-filter:blur(44px);-webkit-backdrop-filter:blur(44px);border:1px solid var(--bd);border-radius:18px;box-shadow:var(--sh);overflow:hidden;transform:translateX(-114%);transition:transform .45s cubic-bezier(.32,.72,0,1)}
+#sb.open{transform:none}
+.pg{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .45s}
+.pg.sp{background:var(--pg);transform:translateX(100%);box-shadow:-14px 0 36px rgba(0,0,0,.22);touch-action:pan-y;z-index:5}
+.pg.sp.in{transform:none}
+.pg.home.under,.pg.sp.under{transform:translateX(-24%);opacity:.5}
+#view,.sb2{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--el) transparent}
+#view{padding:0 18px 24px}.sb2{padding:4px 18px 24px}
+.swap{animation:swap .35s cubic-bezier(.32,.72,0,1)}@keyframes swap{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+
+/* Header: the project name is the title and the switcher */
+header{display:flex;align-items:center;gap:10px;padding:14px 12px 12px 18px;border-bottom:1px solid var(--bd)}
+.hn{flex:1;min-width:0}
+.pj{display:flex;align-items:center;gap:6px;max-width:100%;text-align:left}
+.pj b{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj svg{flex:none;color:var(--mu)}
+.hn small{display:block;color:var(--mu);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb{display:flex;gap:2px;flex:none}
+.hb button{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mu)}
+.hb button:hover{background:var(--el);color:var(--tx)}
+.hb .on{background:var(--el);color:var(--ac)}
+
+/* Signature: a bookmark ribbon on the place you stopped */
+.resume{position:relative;margin:18px 0 0;padding:16px 16px 16px;background:var(--sf);border:1px solid var(--bd);border-radius:14px}
+.resume::before{content:"";position:absolute;top:-1px;right:18px;width:18px;height:34px;background:linear-gradient(var(--g1),var(--g2));clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.resume .when{margin:0 36px 8px 0;font-size:12.5px;color:var(--ac);font-weight:600}
+h1{margin:0;font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-.015em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.resume ul{margin:10px 0 0;padding-left:17px;color:var(--mu)}.resume li{margin:2px 0;overflow-wrap:anywhere}.resume li::marker{color:var(--g1)}
+.resume .last{margin:8px 0 0;color:var(--mu);overflow-wrap:anywhere}
+.resume .row{margin-top:14px;flex-wrap:nowrap}
+
+/* Buttons */
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b{padding:7px 12px;border-radius:9px;background:var(--el);font-size:13px;font-weight:600;white-space:nowrap}
+.b.p{background:var(--g1);color:var(--on)}
+.b.lg{padding:10px 16px;font-size:14px}.b.lg.p{flex:1}
+.b.big{width:100%;padding:12px;font-size:14px;margin-top:14px}
+.b.dng{background:var(--wn);color:#1a1208}
+:root[data-theme="light"] .b.dng{color:#fff}
+.b.warn{color:var(--wn)}
+.lnk{color:var(--ac);font-weight:600;font-size:12.5px}
+
+input[type=text],input[type=password],textarea,select{border:1px solid var(--bd);border-radius:10px;background:var(--sf)}
+input[type=text],textarea{width:100%;padding:10px 12px;font-size:14px}
+textarea{min-height:104px;resize:vertical}
+input::placeholder,textarea::placeholder{color:var(--mu)}
+.capture{display:flex;gap:8px;margin-top:12px}.capture input{flex:1;min-width:0}
+
+h2{font-size:15px;font-weight:600;margin:24px 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+h2 small{font-size:12px;font-weight:400;color:var(--mu)}
+h3{font-size:13px;font-weight:600;color:var(--mu);margin:22px 0 8px}
+
+/* Next steps: one open at a time */
+.list{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.act+.act{border-top:1px solid var(--bd)}
+.act.z .at{opacity:.55}
+.at{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;font-weight:600}
+.at:active:not(:disabled){transform:none}
+.at>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mark{width:16px;height:16px;margin-top:2px;border-radius:50%;border:1.5px solid var(--mu);flex:none;display:grid;place-items:center}
+.act.ok .mark{background:var(--g1);border-color:var(--g1);color:var(--on)}
+.pr{font-style:normal;font-size:11.5px;font-weight:600;color:var(--mu);white-space:nowrap;margin-top:1px}.pr.h{color:var(--wn)}
+.body{padding:0 14px 14px 40px}
+.ad{margin:-4px 0 6px}.aw{font-size:12.5px;color:var(--mu);margin:0 0 12px;overflow-wrap:anywhere}
+.af{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ac)}
+.body .row{gap:6px}.body .b{padding:6px 10px;font-size:12.5px}
+
+/* Grouped rows */
+.grp{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.tools{margin-top:24px}
+.li{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px}
+.li+.li{border-top:1px solid var(--bd)}.li:hover{background:var(--el)}.li:active:not(:disabled){transform:none}
+.li>span{flex:1;min-width:0}.li small{display:block;color:var(--mu);font-size:12.5px}.li>svg{color:var(--ac);flex:none}
+.tick{color:var(--ac)}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+
+.tl{position:relative;padding-left:2px}
+.tl div{display:flex;gap:10px;position:relative;padding:5px 0 5px 18px;color:var(--mu)}
+.tl div::before{content:"";position:absolute;left:0;top:11px;width:7px;height:7px;border-radius:50%;background:var(--g1)}
+.tl div:not(:last-child)::after{content:"";position:absolute;left:3px;top:20px;bottom:-9px;width:1px;background:var(--bd)}
+.tl time{width:52px;flex:none;color:var(--tx)}.tl span{min-width:0;overflow-wrap:anywhere}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{padding:7px 12px;border-radius:9px;background:var(--sf);border:1px solid var(--bd);font-size:13px;text-align:left}
+.chips .b.on{background:var(--g1);color:var(--on)}
+.foot{margin:22px 0 0;font-size:12.5px;color:var(--mu)}
+.note{font-size:12.5px;color:var(--mu);margin:8px 2px}
+.ban{padding:11px 14px;border-radius:12px;background:color-mix(in srgb,var(--g1) 14%,transparent);margin:12px 0 0}
+
+/* Sheets */
+.sh{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 12px 12px;margin-bottom:8px;border-bottom:1px solid var(--bd)}
+.sh .bk{display:flex;align-items:center;color:var(--ac);justify-self:start;font-weight:600}
+.sh b{font-weight:600;font-size:15px}
+.rh{padding:14px 16px;border-radius:14px;background:var(--sf);border:1px solid var(--bd)}.rh b{display:block;font-size:17px}.rh span{font-size:12.5px;color:var(--mu)}
+.res{padding:12px 0;border-top:1px solid var(--bd);overflow-wrap:anywhere}.res small{color:var(--mu);display:block}
+.ck,.rs,.mg{background:var(--sf);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;padding:11px 14px}
+.ck,.rs{display:flex;gap:12px;align-items:center}
+.ck>span,.rs>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}.ck small,.rs small{display:block;color:var(--mu);font-size:12.5px}
+.bd{font-style:normal;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--el);color:var(--wn);white-space:nowrap}.bd.ok{color:var(--ok)}
+.si{width:22px;height:22px;border-radius:50%;border:2px solid var(--bd);display:grid;place-items:center;font-size:12px;color:var(--on);flex:none}
+.si.run{border-color:var(--g1);border-top-color:transparent;animation:sp .7s linear infinite}.si.done{background:var(--ok);border-color:var(--ok)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.mg .mh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mu)}.mg .mh b{color:var(--tx)}
+.mg p{margin:6px 0 8px;line-height:1.45;word-break:break-word}.mg small{color:var(--mu);font-size:12px}
+.mg textarea{min-height:90px;margin:6px 0 8px}
+
+/* Settings rows */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:40px;height:24px;border-radius:99px;background:rgba(128,128,136,.4);position:relative;transition:.2s;flex:none;margin:0;cursor:pointer}
+input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+input[type=checkbox]:checked{background:var(--g1)}input[type=checkbox]:checked::after{transform:translateX(16px)}
+input[type=checkbox]:disabled{opacity:.4;cursor:default}
+.ck input{width:20px;height:20px;border-radius:6px;background:transparent;border:1.5px solid var(--mu)}.ck input::after{display:none}
+.ck input:checked{border-color:var(--g1);background:var(--g1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317130a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/13px no-repeat}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;background:var(--sf);border:1px solid var(--bd);border-bottom-width:0}
+.set:not(.set+.set){border-radius:14px 14px 0 0}.set:not(:has(+.set)){border-radius:0 0 14px 14px;border-bottom-width:1px}
+.set:not(.set+.set):not(:has(+.set)){border-radius:14px}
+.set input[type=range]{width:130px;accent-color:var(--g1)}.set small{display:block;color:var(--mu);font-size:12px}
+.set select,.set input[type=password],.set input[type=text]{padding:6px 9px;font-size:13px}
+.seg{display:flex;background:var(--el);border-radius:9px;padding:2px}.seg button{padding:4px 14px;border-radius:7px;font-size:13px}
+.seg .on{background:var(--sf);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+#toast{position:absolute;z-index:30;left:50%;bottom:16px;transform:translate(-50%,16px);width:max-content;max-width:calc(100% - 32px);padding:10px 16px;border-radius:10px;background:var(--tx);color:var(--pg);font-size:13px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:.3s cubic-bezier(.32,.72,0,1)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#sb,.pg,#toast,button{transition:none}.swap,.si.run{animation:none}}
+</style>
+</head>
+<body>
+<div id="desk">
+  <div id="win"><div class="tb">Simulated editor window — this desktop is a stand-in, not your real screen</div></div>
+  <div id="hint">Move your cursor to the <b>left edge</b> or press <b>Alt+W</b>.<br><button id="openbtn">Open sidebar</button></div>
+</div>
+<div id="edge" aria-hidden="true"></div>
+<aside id="sb" aria-label="Work Companion"><div class="pg home" id="home"></div><div id="toast" role="status"></div></aside>
+<script>
+const ic={x:'<path d="M18 6 6 18M6 6l12 12"/>',sl:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',pin:'<path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/>',file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/>',ed:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',se:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',pl:'<path d="M5 3l14 9-14 9z"/>',bk:'<path d="M15 18l-6-6 6-6"/>',ch:'<path d="m6 9 6 6 6-6"/>',ok:'<path d="M5 12l5 5L20 7"/>',sp:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'};
+const I=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[n]}</svg>`;
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* DEMO DATA — clearly separate from user data */
+const P={
+rag:{name:'Hybrid RAG Pipeline',status:'In progress',stopped:'You were improving retrieval accuracy in your hybrid RAG pipeline.',facts:['Dense + BM25 retrieval implemented.','Reranking tested.','Recall@5 reached 82.7%.','Further improvement is still needed.'],
+ actions:[{t:'Test a different reranker',d:'Continue your retrieval experiments.',p:'High',why:'Reranking gave the biggest recall gain so far (80.1% → 82.7%) and only one reranker has been tried.',f:'retrieval\\rerank_eval.py'},{t:'Tune the BM25 and dense fusion weight',d:'Sweep the weight instead of the fixed 0.5.',p:'Medium',why:'The last session left the fusion weight at its default.',f:'retrieval\\hybrid.py'},{t:'Log experiment 014 in the experiment log',d:'Record the Recall@5 result and its config.',p:'Low',why:'The result exists only in a saved thought, not in the log.',f:'experiments\\exp_014.json'}],
+ file:'C:\\Projects\\hybrid-rag\\retrieval\\rerank_eval.py',mod:'Nov 25, 6:42 PM',
+ act:[['Nov 25','Checkpoint: reranker comparison'],['Nov 24','Wired BM25 into the dense retriever'],['Nov 22','Decision: chunk size 512 tokens']],
+ hist:[['Nov 24, 2026','Experiment','Changed the reranking model from a MiniLM cross-encoder to bge-reranker-base. Recall@5 rose from 80.1% to 82.7%.','exp_014.json'],['Nov 22, 2026','Decision','Fixed chunk size at 512 tokens with 64 overlap after comparing 256 and 1024.','decisions\\003.md'],['Nov 20, 2026','Experiment','Added BM25 beside dense retrieval with equal-weight fusion. Recall@5 was 78.4%.','exp_011.json'],['Nov 19, 2026','Blocker','The embedding batch job runs out of memory on a 16 GB laptop.','notes\\blockers.md']],
+ res:[['VS Code','hybrid-rag folder, rerank_eval.py','ok'],['Windows Terminal','Working directory …\\hybrid-rag, venv active','ok'],['Chrome','3 tabs: BEIR paper, reranker docs, Recall@k notes','ok'],['Jupyter notebook','Unsaved cell state from last session','no'],['PDF reader','ColBERT paper (file was moved)','gone']]},
+thesis:{name:'Thesis, Chapter 3',status:'Paused',stopped:'You were revising the methodology section of Chapter 3.',facts:['Sampling approach rewritten.','Reviewer comments 1 to 4 resolved.','Comments 5 and 6 still open.'],
+ actions:[{t:'Resolve reviewer comment 5',d:'Justify the sample size.',p:'High',why:'It blocks the draft you planned to send on Friday.',f:'chapter3\\methods.docx'},{t:'Regenerate figure 3.2',d:'Re-run the plotting script with the new data.',p:'Medium',why:'The figure still uses the old dataset.',f:'analysis\\plot_results.py'}],
+ file:'C:\\Thesis\\analysis\\plot_results.py',mod:'Nov 21, 4:10 PM',act:[['Nov 21','Checkpoint: methods revision'],['Nov 18','Decision: drop the pilot study']],
+ hist:[['Nov 21, 2026','Decision','Dropped the pilot study from Chapter 3 to keep the methods tight.','notes\\decisions.md'],['Nov 18, 2026','Note','Reviewer asked for a power analysis to justify the sample size.','comments.pdf']],
+ res:[['Word','methods.docx','ok'],['Chrome','2 tabs: sampling guide, university style guide','ok'],['PDF reader','Reviewer comments (file was renamed)','gone']]},
+site:{name:'Portfolio Site',status:'Active',stopped:'You were fixing the mobile navigation on your portfolio site.',facts:['Hamburger menu renders.','Focus trap still missing.'],
+ actions:[{t:'Add a focus trap to the mobile menu',d:'Keep keyboard focus inside while it is open.',p:'Medium',why:'The last test showed focus escaping behind the overlay.',f:'src\\components\\Nav.tsx'}],
+ file:'C:\\Sites\\portfolio\\scripts\\build_sitemap.py',mod:'Nov 23, 9:05 AM',act:[['Nov 23','Checkpoint: mobile nav']],
+ hist:[['Nov 23, 2026','Note','Nav breaks below 360 px because the logo does not shrink.','notes.md']],
+ res:[['VS Code','portfolio folder, Nav.tsx','ok'],['Chrome','Local preview at localhost:5173','ok']]}};
+const D={edge:true,zone:8,delay:350,cd:800,hide:700,theme:'dark',paused:false,excl:''};
+const S={proj:'rag',pinned:false,open:false,sheet:null,edit:-1,detect:false,set:{...D},acts:{},thoughts:[],extra:{},sessions:{},draft:{},openAct:null,ready:false,rl:[],wins:[],auto:false,ai:{enabled:false,has_key:false,model:'',titles:false},sum:null,bf:{},sq:0,rs:{allowLaunch:false},rp:null,rr:null,dc:{retention:0},mg:null,al:null,enc:{available:false,encrypted:false,has_key:false,backup_plain:false,backup_enc:false,dir:''},ek:null,eb:false,earm:null,eerr:''};
+try{Object.assign(S.set,JSON.parse(localStorage.getItem('wc_set')||'{}'));S.thoughts=JSON.parse(localStorage.getItem('wc_th')||'[]')}catch(e){}
+/* A session belongs to the project it was started in. S.session is always the current project's one. */
+Object.defineProperty(S,'session',{get(){return S.sessions[S.proj]||null},set(v){if(v)S.sessions[S.proj]=v;else delete S.sessions[S.proj]}});
+try{S.sessions=JSON.parse(localStorage.getItem('wc_ses')||'{}')||{}}catch(e){}
+try{const k=localStorage.getItem('wc_proj');if(P[k])S.proj=k}catch(e){}
+/* Remember the open project and running sessions across restarts. */
+const keepState=()=>{try{localStorage.setItem('wc_ses',JSON.stringify(S.sessions));if(S.ready)localStorage.setItem('wc_proj',S.proj)}catch(e){}};
+/* Demo projects disappear once you have your own. */
+const keys=()=>{const all=Object.keys(P),real=all.filter(k=>P[k].real);return real.length?real:all};
+for(const k in P)S.acts[k]=P[k].actions.map(a=>({...a,s:'new'}));
+const sb=$('#sb'),edge=$('#edge'),hm=$('#home');
+const utc=t=>/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(String(t))?new Date(String(t).replace(' ','T')+'Z'):null;
+const when=t=>{const d=utc(t);return d?d.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):String(t)};
+const day=t=>{const d=utc(t);return d?d.toLocaleDateString([],{month:'short',day:'numeric'}):String(t)};let tShow,tHide,last=0;
+const save=()=>{try{localStorage.setItem('wc_set',JSON.stringify(S.set));localStorage.setItem('wc_th',JSON.stringify(S.thoughts))}catch(e){}};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
+function show(){clearTimeout(tHide);if(S.open)return;S.open=true;if(window.__TAURI__)setTimeout(autoBrief,450);sb.classList.add('open')}
+function hide(force){if(S.pinned&&!force)return;clearTimeout(tShow);S.open=false;sb.classList.remove('open');last=Date.now();if(window.__TAURI__)setTimeout(()=>{if(!S.open)window.__TAURI__.core.invoke('hide_window')},400)}
+function theme(){document.documentElement.dataset.theme=S.set.theme;edge.style.width=S.set.zone+'px';edge.style.display=S.set.edge?'':'none'}
+const ST={rag:{g:['#d6b57a','#b8924f'],pct:72,len:'1h 48m',s:[['82.7%','Recall@5'],['3','Open tasks'],['12','Sessions']]},thesis:{g:['#8fb8a0','#5f8f78'],pct:58,len:'52m',s:[['2','Comments open'],['2','Open tasks'],['7','Sessions']]},site:{g:['#c99aa6','#a3707e'],pct:40,len:'35m',s:[['1','Open task'],['1','Blocker'],['4','Sessions']]}};
+function main(p,A){
+ const t=ST[S.proj],ss=S.session,ex=S.extra[S.proj]||[];
+ const acts=A.map((a,i)=>({a,i})).sort((x,y)=>(x.a.s==='snz')-(y.a.s==='snz'));
+ const open=S.openAct===null?(acts[0]?acts[0].i:-1):S.openAct;
+ const away=Object.keys(S.sessions).filter(k=>k!==S.proj&&keys().includes(k));
+ const last=p.real?(p.last?when(p.last):''):p.mod;
+ const row=({a,i})=>`<div class="act ${a.s==='snz'?'z':a.s==='acc'?'ok':''}"><button class="at" data-a="tog" data-i="${i}" aria-expanded="${open===i}"><i class="mark">${a.s==='acc'?I('ok',11):''}</i><span>${esc(a.t)}</span><em class="pr ${a.p==='High'?'h':''}">${a.s==='snz'?'Postponed':esc(a.p)}</em></button>${open!==i?'':`<div class="body">
+ ${S.edit===i?`<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><input type="text" id="ei" value="${esc(a.t)}" aria-label="Edit action title"><button class="b p" data-a="msave" data-i="${i}">Save</button></div>`:`<div class="ad">${esc(a.d)}</div>`}
+ <div class="aw">Why: ${esc(a.why)} <span class="af">${esc(a.f)}</span></div>
+ <div class="row">${a.s==='acc'?'<span class="bd ok">Accepted</span>':`<button class="b p" data-a="acc" data-i="${i}">Accept</button>`}${a.s==='snz'?'':`<button class="b" data-a="snz" data-i="${i}">Postpone</button>`}<button class="b" data-a="mod" data-i="${i}">Edit</button><button class="b" data-a="dis" data-i="${i}">Dismiss</button></div></div>`}</div>`;
+ const tool=(icon,a,title,sub)=>`<button class="li" data-a="${a}">${I(icon,17)}<span>${title}<small>${sub}</small></span></button>`;
+ return `${away.map(k=>`<div class="ban">A session is still running in <b>${esc(P[k].name)}</b>. <button class="lnk" data-a="sw" data-k="${k}">Go to it</button></div>`).join('')}
+ <section class="resume">
+ <p class="when">${ss?'Session running since '+esc(ss.t):'Where you stopped'+(last?', '+esc(last):'')}${!ss&&p.brief?' (AI draft)':''}</p>
+ <h1>${esc(ss?(ss.i||'Focus session'):p.stopped)}</h1>
+ ${ss?`<p class="last">Before this: ${esc(p.stopped)}</p>`:(p.facts&&p.facts.length?`<ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:'')}
+ <div class="row">${ss?'<button class="b p lg" data-a="ckpt">Save checkpoint</button><button class="b lg" data-a="endsess">End session</button>':'<button class="b p lg" data-a="restore">Continue working</button><button class="b lg" data-a="start">New session</button>'}</div></section>
+ ${aiLine(p)}
+ <div class="capture"><input type="text" id="qc" placeholder="Save a thought about this project" aria-label="New thought" value="${esc(S.draft[S.proj]||'')}"><button class="b" data-a="qsave">Save</button></div>
+ <h2>Next steps${A.some(a=>a.id)?'<small>AI suggested</small>':''}</h2>
+ ${acts.length?`<div class="list">${acts.map(row).join('')}</div>`:`<p class="note">${p.real?'No next steps yet. They appear here once AI is on and you have saved a few notes.':'No open steps left.'}</p>`}
+ <div class="grp tools">${tool('se','search','Search my work history','Find a decision, experiment or note')}${tool('ed','thought','Saved thoughts','Everything you jotted for this project')}${p.real?'':tool('file','file','Open last modified Python file','Demo only')}</div>
+ <h2>Recent activity${p.real?`<small>${t.s.map(x=>x[0]+' '+x[1].toLowerCase().replace(/s$/,x[0]===1?'':'s')).join(', ')}</small>`:''}</h2><div class="tl">${ex.concat(p.act||[]).map(r=>`<div><time>${esc(r[0])}</time><span>${esc(r[1])}</span></div>`).join('')||'<p class="note">Nothing saved yet.</p>'}</div>
+ <p class="foot">${p.real?'Saved only on this PC in a local database ('+(S.enc.encrypted?'encrypted':'not encrypted')+'). <button class="lnk" data-a="manage">Manage</button>':'This is a demo project with sample data. Nothing is captured from your computer.'}</p>`}
+function sheet(p){
+ switch(S.sheet){
+ case 'reckey':return bar('Recovery key')+`<div class="sb2"><p class="note" style="margin-top:0">Save this key somewhere safe, such as a password manager. If Windows ever loses the stored key (a new Windows profile, a reinstall, a different PC) it is the only way to open your memory. To use it, set the environment variable WORKCOMPANION_DB_KEY to this value and start Work Companion.</p><div class="mg"><p style="font-family:ui-monospace,Consolas,monospace;font-size:13px;word-break:break-all;user-select:all">${esc(S.ek||'')}</p></div><p class="note">Anyone with this key and your memory file can read it. Do not email it or take a screenshot. If you use Copy, Windows clipboard history (Win+V) may keep a copy, so clear it after pasting.</p><div class="row"><button class="b" data-a="copykey">Copy</button><button class="b p" data-a="keydone">Done</button></div></div>`
+ case 'manage':return manageSheet(p);
+ case 'ailog':return aiLogSheet();
+ case 'summary':{const m=S.sum||{},u=m.used,pl=(n,w)=>n+' '+w+(n===1?'':'s');return bar('End session')+`<div class="sb2"><p class="note" style="margin-top:0">${m.load?'Reading what you saved during this session…':m.ai?'AI draft from what you saved in this session. Edit it if needed: your version is what gets stored.':esc(m.why||'Write a short summary of this session. It is stored with the session.')}</p>
+ <textarea id="sm" aria-label="Session summary" ${m.load?'disabled':''}>${esc(m.text||'')}</textarea>${m.err?`<p class="note">${esc(m.err)}</p>`:''}
+ <div class="row" style="margin-top:8px"><button class="b p" data-a="savesum" ${m.load?'disabled':''}>Save and end session</button><button class="b" data-a="back">Keep working</button></div>
+ ${u?`<p class="note">Based on ${pl(u.notes,'note')} and ${pl(u.checkpoints,'checkpoint')} from this session.</p>`:''}</div>`}
+ case 'file':return bar('Last modified Python file')+`<div class="sb2"><p class="af" style="word-break:break-all">${esc(p.file||'No file tracked yet')}</p><p class="note">${p.real?'':'Last modified '+p.mod+' · demo data'}</p><div class="row"><button class="b p" data-a="openf">Open in default editor</button><button class="b" data-a="back">Cancel</button></div><p class="note">This is a preview of a planned feature. It cannot open files yet.</p></div>`;
+ case 'thought':{const th=p.real?(p.notes||[]).map(n=>({x:n.text,w:n.when})):S.thoughts.filter(t=>t.p===S.proj);return bar('Remember my last thought')+`<div class="sb2"><textarea id="tt" placeholder="What are you thinking about this project?" aria-label="Thought"></textarea><div class="row" style="margin-top:8px"><button class="b p" data-a="savet">Save thought</button><span class="note" style="margin:0">Saved to ${esc(p.name)}. Voice input comes later.</span></div>
+ <h3>Saved thoughts</h3>${th.length?th.map(t=>`<div class="res">${esc(t.x)}<small>${esc(t.w)} · source: typed in sidebar · ${esc(p.name)}</small></div>`).join(''):'<p class="note">Nothing saved for this project yet.</p>'}<p class="note">${p.real?'Stored only on this PC, in the local database.':'Demo thoughts stay in this preview’s local storage.'}</p></div>`}
+ case 'search':return bar('Search my work history')+`<div class="sb2"><input type="text" id="sq" placeholder="Find the experiment where I changed the reranking model." aria-label="Search work history"><p class="note">${p.real?(aiOn()?'Keyword matches appear as you type. Press Enter or the button to also find notes that use different words. That sends your question and a few matching saved notes to the AI service.':'Keyword matching on this PC. Turn on AI in Settings to also search by meaning.'):'Keyword matching over demo history and your saved thoughts. Searching by meaning works on your own projects.'}</p>${p.real&&aiOn()?'<div class="row"><button class="b p" data-a="msearch">Search by meaning</button></div>':''}<div id="res"></div></div>`;
+ case 'restore':{if(p.real&&T)return restoreReal(p);const n=p.res.filter(r=>r[2]==='ok').length;return bar('Continue working')+`<div class="sb2"><div class="rh"><b>${esc(p.name)}</b><span>Saved ${p.mod} · ${n} of ${p.res.length} items can be restored</span></div><p class="note">Pick what to bring back. Unsaved work is never overwritten.${p.real?'':' Demo data.'}</p>${p.res.map((r,i)=>`<label class="ck"><input type="checkbox" data-r="${i}" ${r[2]==='ok'?'checked':'disabled'}><span>${esc(r[0])}<small>${esc(r[1])}</small></span>${r[2]==='ok'?'<em class="bd ok">Ready</em>':r[2]==='no'?'<em class="bd">Not supported</em>':'<em class="bd">Missing</em>'}</label>`).join('')}<button class="b p big" data-a="dorest">Restore selected</button></div>`}
+ case 'restored':{const m=S.rr||{},rs=m.results||[],it=m.items||[],good=r=>r.status==='arranged'||r.status==='started',done=rs.filter(good).length;return bar(m.load?'Restoring…':'Workspace restored')+`<div class="sb2"><p class="note" style="margin-top:0">${m.load?'Arranging windows. Starting an app can take a few seconds.':done+' of '+rs.length+' done. Nothing was closed and no unsaved work was touched.'}</p>${m.err?`<p class="note">${esc(m.err)}</p>`:''}${rs.map(r=>{const x=it.find(y=>y.index===r.index)||{};return `<div class="rs"><span class="si ${good(r)?'done':''}">${good(r)?'✓':'!'}</span><span>${esc((x.exe||'App').replace(/\.exe$/i,''))}<small>${esc(x.title||'')}${x.title?' · ':''}${esc(r.detail)}</small></span></div>`}).join('')}${m.load?'':`<div class="row" style="margin-top:12px">${(m.undo||[]).length?'<button class="b" data-a="undorest">Undo layout</button>':''}<button class="b p" data-a="back">Back to sidebar</button></div>`}</div>`}
+ case 'restoring':{const all=S.rl.every(r=>r.st==='done');return bar(all?'Workspace ready':'Restoring…')+`<div class="sb2"><p class="note" style="margin-top:0">Simulation only. Nothing is opened on your computer in this prototype.</p>${S.rl.map(r=>`<div class="rs"><span class="si ${r.st}">${r.st==='done'?'✓':''}</span><span>${esc(r.n)}<small>${esc(r.d)}</small></span></div>`).join('')}${all?'<div class="ban"><b>Done (simulated).</b> Unsaved work was never touched.</div><button class="b p big" data-a="back">Back to sidebar</button>':''}</div>`}
+ case 'start':return bar('New session')+`<div class="sb2"><p class="note" style="margin-top:0">A session records its start time, your intent and the checkpoints you save. Nothing else is captured.</p><input type="text" id="si" placeholder="What are you working on?" aria-label="Session intent"><h3>Suggested</h3><div class="chips">${S.acts[S.proj].map(a=>`<button class="chip" data-a="fill" data-t="${esc(a.t)}">${esc(a.t)}</button>`).join('')}</div><button class="b p big" data-a="dostart">Start session</button></div>`
+ case 'wins':return bar('Detected windows')+`<div class="sb2"><p class="note" style="margin-top:0">${S.wins.length} visible windows right now. Live read from Windows, not stored. Excluded apps and private windows are hidden.</p>${S.wins.map(w=>`<div class="rs"><span style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.title)}</b><small>${esc(w.exe||'unknown app')} · ${w.w}×${w.h}${w.minimized?' · minimized':''}</small></span></div>`).join('')||'<p class="note">Nothing to show (capture paused or no windows).</p>'}</div>`
+ case 'proj':return bar('Projects')+`<div class="sb2">${T?'<div class="row" style="margin-bottom:12px"><input type="text" id="np" placeholder="New project name" aria-label="New project name" style="flex:1"><button class="b p" data-a="newp">Create</button></div>':'<p class="note" style="margin-top:0">Creating real projects needs the Windows app.</p>'}<div class="grp">${keys().map(k=>`<button class="li" data-a="sw" data-k="${k}"><i class="dot" style="background:${ST[k].g[0]}"></i><span>${esc(P[k].name)}<small>${P[k].real?'Your project':'Demo'} · ${P[k].status}</small></span>${k===S.proj?'<b class="tick">✓</b>':''}</button>`).join('')}</div>${T?'':`<h3>Automatic detection (preview)</h3><p class="note">When confidence is low, Work Companion asks instead of switching silently.</p><button class="b" data-a="det">Simulate a low-confidence detection</button>${S.detect?`<div class="ban">Looks like you moved to <b>Thesis, Chapter 3</b> (confidence 62%). That is not enough to switch on its own.<div class="row" style="margin-top:8px"><button class="b p" data-a="dyes">Switch project</button><button class="b" data-a="dno">Stay here</button></div></div>`:''}`}</div>`
+ case 'set':{const s=S.set,range=r=>`<label class="set"><span>${r[1]}<small id="v-${r[0]}">${s[r[0]]} ${r[4]}</small></span><input type="range" data-s="${r[0]}" min="${r[2]}" max="${r[3]}" value="${s[r[0]]}"></label>`;
+ return bar('Settings')+`<div class="sb2">
+ <h3 style="margin-top:4px">Opening the sidebar</h3>
+ <label class="set"><span>Edge activation<small>Open when the cursor rests at the left edge</small></span><input type="checkbox" data-s="edge" ${s.edge?'checked':''}></label>
+ ${[['zone','Trigger width',2,24,'px'],['delay','Hover delay',0,1000,'ms'],['cd','Cooldown after hiding',0,3000,'ms'],['hide','Hide delay',200,2000,'ms']].map(range).join('')}
+ <div class="set"><span>Keyboard shortcut</span><b>Alt+W</b></div>
+ <label class="set"><span>Start with Windows<small>${T?'Runs in the tray at sign-in':'Available in the Windows app'}</small></span><input type="checkbox" data-n="auto" ${S.auto?'checked':''} ${T?'':'disabled'}></label>
+ <h3>Appearance</h3>
+ <div class="set"><span>Theme</span><div class="seg">${['dark','light'].map(k=>`<button data-a="th" data-k="${k}" class="${s.theme===k?'on':''}">${k==='dark'?'Dark':'Light'}</button>`).join('')}</div></div>
+ <h3>Privacy</h3>
+ <label class="set"><span>Pause capture<small>Stops reading your open windows</small></span><input type="checkbox" data-s="paused" ${s.paused?'checked':''}></label>
+ <label class="set"><span>Excluded apps<small>e.g. chrome.exe, slack.exe</small></span><input type="text" data-s="excl" value="${esc(s.excl)}" style="width:150px" aria-label="Excluded apps"></label>
+ <p class="note">Your open windows are read when you save a checkpoint or restore one. Checkpoints on your own projects store that list. Excluded apps and private-browsing windows (detected by title) are left out.</p>
+ <div class="row"><button class="b" data-a="wins">View detected windows</button></div>
+ ${aiSettings()}${rsSettings()}${dcSettings()}${encSettings()}
+ <h3>Export and reset</h3>
+ <div class="row"><button class="b" data-a="exp">Export my data</button><button class="b" data-a="reset">Reset settings</button>${S.thoughts.length?'<button class="b" data-a="clr">Delete demo thoughts</button>':''}<button class="b warn" data-a="del">Delete all memory</button></div></div>`}}
+ return ''}
+function R(){
+ keepState();
+ const p=P[S.proj],A=S.acts[S.proj],g=ST[S.proj].g;
+ for(const st of [sb.style,document.documentElement.style]){st.setProperty('--g1',g[0]);st.setProperty('--g2',g[1])}
+ if(S.sheet==='summary'&&S.sum&&$('#sm')&&!$('#sm').disabled)S.sum.text=$('#sm').value; // only while editable: the disabled loading box holds the old intent, which must not overwrite a draft that just arrived
+ const keep={};sb.querySelectorAll('.pg.sp input[id]:not([type=password]),.pg.sp textarea[id]').forEach(x=>keep[x.id]=x.value);const kres=$('#res')?$('#res').innerHTML:null;
+ const sc=($('#view')||{}).scrollTop||0;
+ const qc=document.activeElement&&document.activeElement.id==='qc'?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
+ hm.innerHTML=`<header><i class="dot" style="background:var(--g1)"></i><div class="hn"><button class="pj" data-a="proj" aria-label="Switch project"><b>${esc(p.name)}</b>${I('ch',15)}</button><small>${esc(p.status)}${p.real?'':', demo project'}</small></div>
+ <div class="hb"><button data-a="pin" class="${S.pinned?'on':''}" aria-pressed="${S.pinned}" title="Pin open" aria-label="Pin open">${I('pin')}</button><button data-a="set" title="Settings" aria-label="Settings">${I('sl')}</button><button data-a="hide" title="Hide (Esc)" aria-label="Hide">${I('x')}</button></div></header>
+ <div id="view">${main(p,A)}</div>`;
+ if(qc&&$('#qc')){$('#qc').focus({preventScroll:true});$('#qc').setSelectionRange(...qc)}
+ $('#view').scrollTop=sc;
+ if(S.anim){$('#view').classList.add(S.anim);S.anim=null}
+ const tops=[...sb.querySelectorAll('.pg.sp:not(.gone)')],top=tops[tops.length-1];
+ if(S.sheet===S._sh){if(top){const b=top.querySelector('.sb2'),y=b?b.scrollTop:0;top.innerHTML=sheet(p);const n=top.querySelector('.sb2');if(n)n.scrollTop=y}}
+ else{
+  if(S.sheet){const el=document.createElement('div');el.className='pg sp';el.innerHTML=sheet(p);sb.insertBefore(el,$('#toast'));void el.offsetWidth;requestAnimationFrame(()=>el.classList.add('in'));hm.classList.add('under');setTimeout(()=>{if(S.sheet&&S.sheet===S._sh)hm.style.visibility='hidden'},560);if(top){top.classList.add('under','gone');setTimeout(()=>top.remove(),520)}}
+  else{hm.style.visibility='';hm.classList.remove('under');if(top){top.classList.remove('in');top.classList.add('gone');setTimeout(()=>top.remove(),520)}}
+  S._sh=S.sheet}
+ for(const id in keep){const x=$('#'+id);if(x&&!x.value)x.value=keep[id]}
+ if(kres!==null&&$('#res')&&!$('#res').innerHTML)$('#res').innerHTML=kres;
+ if(S.sheet==='search'&&$('#sq')){$('#sq').oninput=search;$('#sq').onkeydown=e=>{if(e.key==='Enter')msearch()}}
+}
+function search(){
+ if(P[S.proj].real&&T){const q=$('#sq').value.trim();if(!q){$('#res').innerHTML='';return}inv('mem_search',{project:P[S.proj].id,q}).then(rs=>{$('#res').innerHTML=rs.length?rs.map(o=>`<div class="res"><b>${esc(o.kind)}</b>, ${esc(when(o.when))}<div>${esc(o.text)}</div><small>Evidence: saved ${esc(o.kind)} #${esc(o.ref)}</small></div>`).join(''):'<p class="note">No matches in this project.</p>'});return}
+ const q=$('#sq').value.toLowerCase().split(/\W+/).filter(w=>w.length>2&&!['the','where','find','and','that','for'].includes(w));
+ const items=P[S.proj].hist.map(h=>({d:h[0],k:h[1],x:h[2],r:h[3]})).concat(S.thoughts.filter(t=>t.p===S.proj).map(t=>({d:t.w,k:'Thought',x:t.x,r:'your saved thought'})));
+ const hits=q.length?items.map(i=>({i,n:q.filter(w=>(i.x+' '+i.k).toLowerCase().includes(w)).length})).filter(o=>o.n).sort((a,b)=>b.n-a.n).slice(0,5):[];
+ $('#res').innerHTML=!q.length?'':hits.length?hits.map(o=>`<div class="res"><b>${esc(o.i.k)}</b> · ${esc(o.i.d)}<div>${esc(o.i.x)}</div><small>Evidence: ${esc(o.i.r)}</small></div>`).join(''):'<p class="note">No matches in this project’s history. Try fewer or different words.</p>'}
+const inv=(c,a)=>T.core.invoke(c,a);
+const RC=[['#8fb8a0','#5f8f78'],['#9fb0d9','#6f82b5'],['#c99aa6','#a3707e'],['#d6b57a','#b8924f']];
+async function loadDb(){
+ const ps=await inv('mem_projects');
+ for(const k of Object.keys(P))if(k.startsWith('db')&&!ps.find(x=>'db'+x.id===k))delete P[k];
+ for(const r of ps){const k='db'+r.id;P[k]=P[k]||{};Object.assign(P[k],{real:true,id:r.id,name:r.name,status:r.status,file:'',actions:[],hist:[]});
+  ST[k]=ST[k]||{g:RC[r.id%4],pct:0,len:'',s:[]};ST[k].s=[[r.notes,'Notes'],[r.sessions,'Sessions'],[r.checkpoints,'Checkpoints']];
+  const tl=await inv('mem_timeline',{project:r.id}),p=P[k],se=tl.find(x=>x.kind==='session'),nt=tl.filter(x=>x.kind==='note'),ck=tl.find(x=>x.kind==='checkpoint');
+  p.stopped=se?'Last session: '+se.text:nt[0]?nt[0].text:'Nothing saved yet. Start a session or save a thought.';
+  p.facts=nt.slice(se?0:1,se?3:4).map(x=>x.text);p.last=tl[0]?tl[0].when:'';p.notes=nt.map(x=>({text:x.text,when:when(x.when)}));p.act=tl.slice(0,6).map(x=>[day(x.when),x.kind[0].toUpperCase()+x.kind.slice(1)+': '+x.text]);
+  let st={actions:[],briefing:null,current_hash:''};try{st=await inv('ai_state',{project:r.id})}catch(x){}
+  S.acts[k]=st.actions.map(a=>({id:a.id,t:a.title,d:a.detail,p:a.priority,why:a.why,f:(a.evidence||[]).map(evl).join(', '),s:a.status==='accepted'?'acc':a.status==='postponed'?'snz':'new'}));
+  p.brief=null;if(st.briefing){p.stopped=st.briefing.stopped;p.facts=st.briefing.facts.map(x=>x.text);p.brief={at:st.briefing.generated_at,stale:st.briefing.source_hash!==st.current_hash}}
+  p.res=ck?JSON.parse(ck.windows||'[]').slice(0,8).map(w=>[w.exe||'App',w.title,'no']):[];p.resRaw=ck?JSON.parse(ck.windows||'[]').slice(0,25):[];p.mod=ck?when(ck.when):'-'}
+ for(const k of Object.keys(S.sessions))if(!P[k]||(P[k].real&&!S.sessions[k].id))delete S.sessions[k];
+ if(!P[S.proj]||!keys().includes(S.proj)){let k=null;try{k=localStorage.getItem('wc_proj')}catch(e){}S.proj=keys().includes(k)?k:keys()[0]}
+ S.ready=true}
+function aiOn(){return !!(window.__TAURI__&&S.ai.enabled&&S.ai.has_key)}
+function evl(s){return String(s).replace(':',' #')}
+async function loadAi(){if(!T)return;try{S.ai=await inv('ai_status')}catch(x){}}
+function aiLine(p){
+ if(!p.real||!T)return '';
+ const f=S.bf[S.proj]||{};
+ if(!S.ai.enabled||!S.ai.has_key)return '<p class="note">Turn on AI in Settings to get a briefing and suggested next actions from your saved notes. Nothing is sent until you do.</p>';
+ if(f.busy)return '<p class="note">Reading your saved notes…</p>';
+ return `<p class="note">${f.err?esc(f.err)+' ':''}${p.brief?'Written by AI from your saved notes'+(p.brief.stale?'. Newer notes are not included yet.':'.'):(f.err?'':'No briefing yet.')} <button class="b" data-a="brief">${p.brief?'Refresh':'Create briefing'}</button></p>`}
+async function refreshBrief(force){
+ const pp=P[S.proj];if(!aiOn()||!pp||!pp.real)return;
+ const f=S.bf[S.proj]=S.bf[S.proj]||{};if(f.busy)return;
+ f.busy=true;f.err='';R();
+ try{const r=await inv('ai_briefing',{project:pp.id,force});if(r.empty){f.err='Nothing saved yet to base a briefing on.';f.t=Date.now()}await loadDb()}
+ catch(x){f.err=String(x);f.t=Date.now()}
+ f.busy=false;R()}
+function autoBrief(){
+ const pp=P[S.proj];if(!pp||!pp.real||!aiOn())return;
+ const f=S.bf[S.proj]||{};if(f.busy||(f.t&&Date.now()-f.t<6e5))return;
+ if(pp.brief&&!pp.brief.stale)return;
+ refreshBrief(false)}
+function aiCfg(){
+ const g=n=>sb.querySelector('[data-n="'+n+'"]'),en=g('ai-enabled'),ti=g('ai-titles'),mo=g('ai-model');if(!en||!ti||!mo)return;
+ const v={enabled:en.checked,model:mo.value,titles:ti.checked};
+ inv('ai_configure',v).then(loadAi).then(()=>{if(v.enabled&&!S.ai.has_key)toast('Add an API key to finish setup');R();autoBrief()}).catch(x=>{toast(String(x));loadAi().then(R)})}
+function aiSettings(){
+ if(!T)return '';
+ const a=S.ai,L={'gemini-3.5-flash-lite':'3.5 Flash-Lite (faster)','gemini-3.8-flash':'3.8 Flash (more careful)'},cur=a.model||'gemini-3.5-flash-lite',ms=Object.keys(L).concat(L[cur]?[]:[cur]);
+ return `<h3>AI features</h3>
+ <label class="set"><span>Use AI<small>Session summaries, briefing, next actions and search by meaning. Off until you turn it on.</small></span><input type="checkbox" data-n="ai-enabled" ${a.enabled?'checked':''}></label>
+ <div class="set"><span>API key<small>${a.has_key?'Saved in Windows Credential Manager':'Gemini API key, kept on this PC'}</small></span><span style="display:flex;gap:6px;align-items:center"><input type="password" id="aik" autocomplete="off" spellcheck="false" placeholder="${a.has_key?'Replace key':'Paste Gemini key'}" aria-label="Gemini API key" style="width:118px"><button class="b" data-a="aikey">Save</button></span></div>
+ <label class="set"><span>Model<small>Smaller models are faster and cheaper</small></span><select data-n="ai-model" aria-label="AI model">${ms.map(m=>`<option value="${esc(m)}" ${m===cur?'selected':''}>${esc(L[m]||m)}</option>`).join('')}</select></label>
+ <label class="set"><span>Include window titles<small>Off: only text you wrote is sent</small></span><input type="checkbox" data-n="ai-titles" ${a.titles?'checked':''}></label>
+ <div class="row" style="margin-top:12px">${a.has_key?'<button class="b" data-a="aitest">Test connection</button><button class="b" data-a="aiclr">Remove key</button>':''}</div>
+ <p class="note">When AI is on, text you saved (thoughts, session intents and summaries, checkpoint notes) is sent to Google (Gemini) to write drafts and to search by meaning. On Gemini’s free tier, Google may use it to improve its products and people may review it. Excluded apps and private windows are never included. A draft is only stored once you confirm it, and suggested actions are only ever shown to you.</p>`}
+async function msearch(){
+ const pp=P[S.proj],q=($('#sq')||{value:''}).value.trim();if(!q||!pp.real||!aiOn())return;
+ const my=++S.sq;$('#res').innerHTML='<p class="note">Searching by meaning…</p>';
+ try{const r=await inv('ai_search',{project:pp.id,q});if(my!==S.sq||!$('#res'))return;
+  $('#res').innerHTML=(r.mode==='keyword'?'<p class="note">'+esc(r.note||'The AI step failed.')+' Showing keyword matches instead.</p>':'')+(r.results.length?r.results.map(o=>`<div class="res"><b>${esc(o.kind)}</b>, ${esc(when(o.when))}<div>${esc(o.text)}</div>${o.reason?`<small>Why it matches: ${esc(o.reason)}</small>`:''}<small>Evidence: saved ${esc(o.kind)} #${esc(o.ref)}</small></div>`).join(''):'<p class="note">Nothing in this project matches that, even by meaning.</p>')}
+ catch(x){if(my===S.sq&&$('#res'))$('#res').innerHTML='<p class="note">'+esc(String(x))+'</p>'}}
+function upd(id,o){inv('ai_action_update',{id,...o}).catch(x=>toast('Could not save: '+x))}
+function bar(t){return `<div class="sh"><button class="bk" data-a="back" aria-label="Back">${I('bk',22)}<span>Back</span></button><b>${t}</b><i></i></div>`}
+function loadRs(){if(!T)return Promise.resolve();return inv('restore_get_config').then(c=>{S.rs={allowLaunch:!!c.allow_launch}}).catch(()=>{})}
+function rsSettings(){
+ if(!T)return '';
+ return `<h3>Restoring workspaces</h3>
+ <label class="set"><span>Allow starting apps<small>When restoring, may start an app that is not running. Only the app itself, never a file. Off by default.</small></span><input type="checkbox" data-n="rs-launch" ${S.rs.allowLaunch?'checked':''}></label>`}
+function restoreReal(p){
+ const m=S.rp||{load:true,items:[]},it=m.items||[];
+ const B={exact:['ok','Ready'],similar:['ok','App open'],launch:['','Start app'],minimized:['','Was minimized'],blocked:['','Not available']};
+ const open=it.filter(x=>x.state==='exact'||x.state==='similar').length,can=it.some(x=>x.state==='exact'||x.state==='similar'||x.state==='launch');
+ if(p.mod==='-')return bar('Continue working')+'<div class="sb2"><p class="note" style="margin-top:0">No checkpoint saved yet. Save one while you work, then come back here.</p></div>';
+ return bar('Continue working')+`<div class="sb2"><div class="rh"><b>${esc(p.name)}</b><span>Saved ${esc(p.mod)} · ${m.load?'checking your open windows…':open+' of '+it.length+' windows are open now'}</span></div>
+ <p class="note">Moves and resizes the windows you pick back to where they were and restores their stacking order. It never closes anything, never types into a window and never touches unsaved work, and you can undo it. It cannot reopen files, folders or browser tabs: a checkpoint only holds window titles.</p>
+ ${m.err?`<p class="note">${esc(m.err)}</p>`:''}
+ ${it.map(x=>{const b=B[x.state]||['','?'],on=x.state==='exact'||x.state==='similar';return `<label class="ck"><input type="checkbox" data-r="${x.index}" ${on?'checked':''} ${on||x.state==='launch'?'':'disabled'}><span>${esc((x.exe||'App').replace(/\.exe$/i,''))}<small>${esc(x.title)}${x.reason?' · '+esc(x.reason):''}</small></span><em class="bd ${b[0]}">${b[1]}</em></label>`}).join('')}
+ <button class="b p big" data-a="dorest" ${m.load||!can?'disabled':''}>Restore selected</button></div>`}
+const KL={note:'Note',session:'Session',checkpoint:'Checkpoint'},nf=n=>Number(n||0).toLocaleString(),loc=t=>{const d=new Date(String(t).replace(' ','T')+'Z');return isNaN(d)?String(t).slice(0,16):d.toLocaleString([],{dateStyle:'medium',timeStyle:'short'})};
+function loadDc(){if(!T)return Promise.resolve();return inv('data_get_config').then(c=>{S.dc={retention:c.retention_days|0}}).catch(()=>{})}
+function dcSettings(){
+ if(!T)return '';
+ const O=[[0,'Keep forever'],[90,'After 90 days'],[30,'After 30 days'],[7,'After 7 days']],cur=S.dc.retention,opts=O.concat(O.some(o=>o[0]===cur)?[]:[[cur,'After '+cur+' days']]);
+ return `<h3>Your data</h3>
+ <label class="set"><span>Forget old window lists<small>Older checkpoints keep their note and time but forget which windows were open. Your newest checkpoint in each project is always kept.</small></span><select data-n="dc-ret" aria-label="Forget old window lists">${opts.map(o=>`<option value="${o[0]}" ${o[0]===cur?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+ <div class="row" style="margin-top:12px"><button class="b" data-a="manage">Manage saved memory</button><button class="b" data-a="ailog">AI activity</button></div>
+ <p class="note">Deleting overwrites the text on disk and compacts the database. It cannot reach copies kept by an SSD, Windows File History or backups, or files you exported.</p>`}
+function manageSheet(p){
+ const m=S.mg||{items:[],load:true},K=[['','All'],['note','Notes'],['session','Sessions'],['checkpoint','Checkpoints']];
+ const row=x=>{const key=x.kind+':'+x.id,arm=m.arm===key;
+  return `<div class="mg"><div class="mh"><b>${KL[x.kind]}</b><span>${esc(loc(x.when))}${x.detail?' · '+esc(x.detail):''}</span></div>${m.edit===key
+   ?`<textarea id="mgt" aria-label="Edit note">${esc(x.text)}</textarea><div class="row"><button class="b p" data-a="mgsave" data-k="${x.id}">Save</button><button class="b" data-a="mgcancel">Cancel</button></div>`
+   :`<p>${esc(x.text.length>220?x.text.slice(0,220)+'…':x.text)}</p><div class="row">${x.kind==='note'?`<button class="b" data-a="mgedit" data-k="${key}">Edit</button>`:''}<button class="b ${arm?'dng':''}" data-a="mgdel" data-k="${key}">${arm?'Tap again to delete':'Delete'}</button></div>`}</div>`};
+ return bar('Manage memory')+`<div class="sb2"><div class="rh"><b>${esc(p.name)}</b><span>Everything saved for this project on this PC</span></div>
+ <div class="chips">${K.map(k=>`<button class="b ${m.k===k[0]?'on':''}" data-a="mgkind" data-k="${k[0]}">${k[1]}</button>`).join('')}</div>
+ ${m.err?`<p class="note">${esc(m.err)}</p>`:''}
+ ${m.items.map(row).join('')}
+ ${m.load?'<p class="note">Loading…</p>':!m.items.length?'<p class="note">Nothing saved here.</p>':''}
+ ${m.more&&!m.load?'<div class="row"><button class="b" data-a="mgmore">Show more</button></div>':''}
+ <p class="note">Deleting removes the item, clears it from search and from AI briefings, and overwrites it on disk.</p>
+ <div class="row" style="margin-top:6px"><button class="b ${m.arm==='proj'?'dng':''}" data-a="mgdelproj">${m.arm==='proj'?'Tap again to delete the whole project':'Delete this project and everything in it'}</button></div></div>`}
+function aiLogSheet(){
+ const m=S.al||{load:true},mo=m.month||{requests:0,in_tok:0,out_tok:0,failed:0},F={briefing:'Briefing',summary:'Session summary',search:'Search',test:'Connection test'},en=m.entries||[];
+ return bar('AI activity')+`<div class="sb2"><p class="note" style="margin-top:0">Every request this app sent to the AI service. It records counts only, never the text that was sent.</p>
+ ${m.load?'<p class="note">Loading…</p>':`<div class="rh"><b>This month</b><span>${mo.requests} request${mo.requests===1?'':'s'}${mo.failed?' ('+mo.failed+' failed)':''} · ${nf(mo.in_tok)} tokens in · ${nf(mo.out_tok)} out</span></div>`}
+ ${en.map(x=>`<div class="mg" style="margin-top:8px"><div class="mh"><b>${esc(F[x.feature]||x.feature)}</b><span>${esc(loc(x.at))}</span></div><p>${x.ok?'':'Failed, no answer came back. '}${x.items?x.items+' saved item'+(x.items===1?'':'s')+' · ':''}${nf(x.chars)} characters sent${x.titles?' · window titles included':''}<br><small>${esc(x.model)} · ${nf(x.in_tok)} in / ${nf(x.out_tok)} out tokens</small></p></div>`).join('')}
+ ${!m.load&&!en.length?'<p class="note">Nothing has been sent yet.</p>':''}${m.err?`<p class="note">${esc(m.err)}</p>`:''}
+ <div class="row" style="margin-top:10px"><button class="b" data-a="ailogclr">Clear log</button></div></div>`}
+async function mgLoad(reset){
+ const m=S.mg;if(!m)return;if(reset){m.items=[];m.off=0}m.load=true;R();
+ try{const r=await inv('data_list',{project:m.pid,kind:m.k,offset:m.off,limit:25});if(S.mg!==m)return;m.items=m.items.concat(r.items);m.off=m.items.length;m.more=r.more;m.err=''}catch(x){m.err=String(x)}
+ m.load=false;R()}
+function loadEnc(){if(!T)return Promise.resolve();return inv('enc_status').then(e=>{S.enc=e}).catch(()=>{})}
+function encSettings(){
+ if(!T)return '';
+ const e=S.enc,b=S.eb,BK=[['backup_plain','memory.plain.bak','An unencrypted copy of your memory is still on this PC. Anyone who can read your files can read it, so encryption does not protect you until it is erased. Erase it once you have checked the app works.'],['backup_enc','memory.enc.bak','An encrypted backup left from turning encryption off. It is unreadable without the key.']].filter(x=>e[x[0]]);
+ const st=!e.available?'Not available in this build. Encryption needs a build made with SQLCipher (see the README). Until then, Windows disk encryption (BitLocker or Device Encryption), if it is on, is what protects this file.'
+  :e.encrypted?'Your memory file is encrypted with AES-256. The key is kept in Windows Credential Manager, so there is no password to type.'
+  :'Your memory file is not encrypted. Encrypting writes a protected copy, checks every row, then switches over. Your original is kept until you erase it.';
+ return `<h3>Encryption</h3>
+ <p class="note" style="margin-top:0">${st}</p>${S.eerr?`<p class="note">${esc(S.eerr)}</p>`:''}${b?'<p class="note">Working. This can take a moment, so keep the app open.</p>':''}
+ <div class="row">${e.available&&!e.encrypted?`<button class="b p" data-a="encon" ${b?'disabled':''}>${S.earm==='on'?'Tap again to encrypt':'Encrypt my memory'}</button>`:''}${e.encrypted?`<button class="b" data-a="reckey" ${b?'disabled':''}>Show recovery key</button><button class="b ${S.earm==='off'?'dng':''}" data-a="encoff" ${b?'disabled':''}>${S.earm==='off'?'Tap again to turn off':'Turn off encryption'}</button>`:''}</div>
+ ${BK.length?`<div class="mg" style="margin-top:10px">${BK.map(x=>`<p style="margin-top:0">${x[2]}<br><small>${esc(e.dir)}`+'\\'+`${x[1]}</small></p>`).join('')}<div class="row"><button class="b ${S.earm==='bak'?'dng':''}" data-a="delbak" ${b?'disabled':''}>${S.earm==='bak'?'Tap again to erase':'Erase the backup'+(BK.length>1?'s':'')}</button></div></div>`:''}`}
+function armed(k){if(S.earm!==k){S.earm=k;S.eerr='';setTimeout(()=>{if(S.earm===k){S.earm=null;R()}},5000);return false}S.earm=null;S.eerr='';return true}
+function run(i){if(!S.rl[i]||S.sheet!=='restoring')return;S.rl[i].st='run';R();setTimeout(()=>{S.rl[i].st='done';R();run(i+1)},800)}
+let sw=null;
+sb.addEventListener('pointerdown',e=>{const pg=e.target.closest('.pg.sp:not(.gone)');if(!pg||(e.pointerType==='mouse'&&e.button))return;if(e.clientX-pg.getBoundingClientRect().left>28)return;sw={pg,x:e.clientX,d:0};hm.style.visibility='';pg.style.transition='none';try{pg.setPointerCapture(e.pointerId)}catch(_){}});
+sb.addEventListener('pointermove',e=>{if(!sw)return;sw.d=Math.max(0,e.clientX-sw.x);sw.pg.style.transform='translateX('+sw.d+'px)'});
+const endSw=()=>{if(!sw)return;const{pg,d}=sw;sw=null;pg.style.transition='';if(d>110){pg.style.transform='translateX(100%)';S.sheet=null;R()}else pg.style.transform=''};
+sb.addEventListener('pointerup',endSw);sb.addEventListener('pointercancel',endSw);
+sb.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i,A=S.acts[S.proj];
+ if(a==='hide')return hide(true);
+ if(a==='pin'){S.pinned=!S.pinned;toast(S.pinned?'Pinned open':'Unpinned')}
+ else if(a==='restore'&&P[S.proj].real&&T){const pp=P[S.proj];S.sheet='restore';S.rp={load:true,items:[]};R();
+  inv('restore_plan',{windows:pp.resRaw||[]}).then(items=>{S.rp={load:false,items};R()}).catch(x=>{S.rp={load:false,items:[],err:String(x)};R()});return}
+ else if(['file','thought','search','restore','proj','set','start'].includes(a))S.sheet=a;
+ else if(a==='back'){S.sheet=null;S.sum=null;S.ek=null}
+ else if(a==='tog'){const o=b.getAttribute?b.getAttribute('aria-expanded')==='true':false;S.openAct=o?-1:i;S.edit=-1}
+ else if(a==='acc'){A[i].s='acc';if(A[i].id)upd(A[i].id,{status:'accepted'});toast(A[i].id?'Accepted. It stays on your list. Nothing is created elsewhere.':'Accepted. (Demo: no task was created elsewhere.)')}
+ else if(a==='snz'){A[i].s='snz';if(A[i].id)upd(A[i].id,{status:'postponed'});toast('Postponed to the end of the list')}
+ else if(a==='dis'){if(A[i].id)upd(A[i].id,{status:'dismissed'});A.splice(i,1);S.openAct=null}
+ else if(a==='mod'){S.edit=i;S.openAct=i}
+ else if(a==='msave'){A[i].t=$('#ei').value.trim()||A[i].t;if(A[i].id)upd(A[i].id,{title:A[i].t});S.edit=-1}
+ else if(a==='sw'){S.proj=b.dataset.k;S.openAct=null;S.edit=-1;S.anim='swap';S.sheet=null;S.detect=false;toast('Switched to '+P[S.proj].name+'. Memories stay separate per project.');setTimeout(autoBrief,500)}
+ else if(a==='openf'){S.sheet=null;toast('Demo only: no file was opened.')}
+ else if(a==='savet'||a==='qsave'){const home=a==='qsave',el=$(home?'#qc':'#tt'),x=el.value.trim();if(!x)return toast('Write something first');const key=S.proj,pp=P[key],done=()=>{if(home)delete S.draft[key];el.value=''};
+  if(pp.real&&T){inv('mem_add_note',{project:pp.id,body:x}).then(()=>{done();return loadDb()}).then(()=>{toast('Saved to '+pp.name);R()}).catch(err=>toast('Could not save: '+err));return}
+  S.thoughts.unshift({p:key,x,w:new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})});save();done();toast('Thought saved to '+pp.name)}
+ else if(a==='dorest'){const pp=P[S.proj];
+  if(pp.real&&T){const picks=[...sb.querySelectorAll('[data-r]:checked')].map(c=>+c.dataset.r);if(!picks.length)return toast('Choose at least one window');
+   const items=S.rp?S.rp.items:[];S.sheet='restored';S.rr={load:true,results:[],undo:[],items};R();
+   inv('restore_apply',{windows:pp.resRaw||[],picks}).then(r=>{S.rr={load:false,results:r.results,undo:r.undo,items};R()}).catch(x=>{S.rr={load:false,results:[],undo:[],items,err:String(x)};R()});return}
+  S.rl=[...sb.querySelectorAll('[data-r]:checked')].map(c=>({n:pp.res[c.dataset.r][0],d:pp.res[c.dataset.r][1],st:'wait'}));if(!S.rl.length)return toast('Choose at least one item');S.sheet='restoring';run(0)}
+ else if(a==='fill'){$('#si').value=b.dataset.t;return}
+ else if(a==='dostart'){const ss={i:$('#si').value.trim(),t:new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})},pp=P[S.proj];S.session=ss;S.sheet=null;if(pp.real&&T)inv('mem_start_session',{project:pp.id,intent:ss.i}).then(id=>{ss.id=id;keepState()}).catch(x=>toast('Could not start: '+x));toast('Session started')}
+ else if(a==='ckpt'){const pp=P[S.proj];const add=t=>{(S.extra[S.proj]=S.extra[S.proj]||[]).unshift(['Now',t]);toast('Checkpoint saved');R()};if(T){inv('list_windows').then(w=>{if(pp.real)return inv('mem_checkpoint',{project:pp.id,session:(S.session&&S.session.id)||null,note:(S.session&&S.session.i)||'',windows:JSON.stringify(w)}).then(()=>loadDb()).then(()=>{toast('Checkpoint saved with '+w.length+' windows');R()});add('Checkpoint: '+w.length+' windows seen (demo, not stored)')});return}add('Checkpoint saved (demo, in memory)');return}
+ else if(a==='endsess'){const ss=S.session,pp=P[S.proj];
+  if(pp.real&&T&&ss.id&&aiOn()){S.sum={id:ss.id,load:true,text:ss.i||'',aiText:null};S.sheet='summary';R();
+   inv('ai_session_summary',{session:ss.id}).then(r=>{if(!S.sum||S.sum.id!==ss.id)return;S.sum={...S.sum,load:false,text:r.summary||ss.i||'',ai:!!r.ai,aiText:r.ai?r.summary:null,used:r.used,why:r.reason};R()})
+    .catch(x=>{if(!S.sum||S.sum.id!==ss.id)return;S.sum={...S.sum,load:false,err:String(x)+' You can still write a summary yourself.'};R()});return}
+  S.session=null;if(pp.real&&T&&ss.id){inv('mem_end_session',{id:ss.id,summary:ss.i||'Focus session'}).then(()=>loadDb()).then(R)}else(S.extra[S.proj]=S.extra[S.proj]||[]).unshift(['Now','Session ended: '+(ss.i||'Focus session')]);toast('Session ended')}
+ else if(a==='wins'){if(!T){toast('Window detection needs the Windows app');return}T.core.invoke('list_windows').then(w=>{S.wins=w;S.sheet='wins';R()});return}
+ else if(a==='newp'){const n=$('#np').value.trim();if(!n)return toast('Name the project first');inv('mem_create_project',{name:n}).then(id=>loadDb().then(()=>{S.proj='db'+id;S.openAct=null;S.anim='swap';S.sheet=null;R()}));return}
+ else if(a==='exp'){if(!T){toast('Needs the Windows app');return}inv('mem_export').then(j=>navigator.clipboard.writeText(j).then(()=>toast('Export copied to clipboard'),()=>toast('Could not copy')));return}
+ else if(a==='del'){if(!T){toast('Needs the Windows app');return}if(!S.cdel){S.cdel=1;toast('Tap again to delete ALL saved memory');setTimeout(()=>S.cdel=0,4000);return}S.cdel=0;inv('mem_delete_all').then(r=>{S.sessions={};S.draft={};return loadDb().then(()=>{toast(r&&r.overwritten?'All saved memory deleted and overwritten on disk':'All saved memory deleted, but the file could not be compacted.');R()})});return}
+ else if(a==='savesum'){const m=S.sum,ss=S.session,pp=P[S.proj];if(!m||!ss)return;const text=$('#sm').value.trim()||ss.i||'Focus session',src=m.aiText==null?'typed':(text===m.aiText?'ai':'ai-edited');
+  inv('mem_end_session',{id:ss.id,summary:text,source:src}).then(()=>{S.session=null;S.sum=null;S.sheet=null;return loadDb()}).then(()=>{toast('Session saved');R()}).catch(x=>toast('Could not save: '+x));return}
+ else if(a==='brief'){refreshBrief(true);return}
+ else if(a==='msearch'){msearch();return}
+ else if(a==='aikey'){const k=(($('#aik')||{}).value||'').trim();if(k.length<20)return toast('Paste your full API key first');inv('ai_set_key',{key:k}).then(()=>{if($('#aik'))$('#aik').value='';return loadAi()}).then(()=>{toast('Key saved in Windows Credential Manager');R();autoBrief()}).catch(x=>toast(String(x)));return}
+ else if(a==='aiclr'){inv('ai_clear_key').then(loadAi).then(()=>{toast('Key removed');R()}).catch(x=>toast(String(x)));return}
+ else if(a==='aitest'){toast('Testing…');inv('ai_test').then(()=>toast('Connected. The key and model work.')).catch(x=>toast(String(x)));return}
+ else if(a==='undorest'){const u=(S.rr&&S.rr.undo)||[];inv('restore_undo',{items:u}).then(n=>{toast(n+' window'+(n===1?'':'s')+' put back');if(S.rr)S.rr.undo=[];R()}).catch(x=>toast(String(x)));return}
+ else if(a==='manage'){const pp=P[S.proj];if(!T||!pp.real){toast('Open one of your own projects first');return}
+  S.mg={pid:pp.id,k:'',items:[],more:false,load:true,off:0,arm:null,edit:null};S.sheet='manage';mgLoad(true);return}
+ else if(a==='mgkind'){S.mg.k=b.dataset.k;S.mg.arm=null;S.mg.edit=null;mgLoad(true);return}
+ else if(a==='mgmore'){mgLoad(false);return}
+ else if(a==='mgedit'){S.mg.edit=b.dataset.k;S.mg.arm=null}
+ else if(a==='mgcancel'){S.mg.edit=null}
+ else if(a==='mgsave'){const id=+b.dataset.k,t=($('#mgt')||{value:''}).value;inv('data_update_note',{id,body:t}).then(()=>{S.mg.edit=null;toast('Note updated. The old wording was cleared from disk.');return loadDb()}).then(()=>mgLoad(true)).catch(x=>toast(String(x)));return}
+ else if(a==='mgdel'){const k=b.dataset.k;if(S.mg.arm!==k){S.mg.arm=k;S.mg.edit=null;setTimeout(()=>{if(S.mg&&S.mg.arm===k){S.mg.arm=null;R()}},4000)}
+  else{const q=k.split(':');S.mg.arm=null;inv('data_delete_item',{kind:q[0],id:+q[1]}).then(r=>{toast(r.overwritten?'Deleted and overwritten on disk':'Deleted, but the file could not be compacted. Try again later.');return loadDb()}).then(()=>mgLoad(true)).catch(x=>toast(String(x)));return}}
+ else if(a==='mgdelproj'){if(S.mg.arm!=='proj'){S.mg.arm='proj';setTimeout(()=>{if(S.mg&&S.mg.arm==='proj'){S.mg.arm=null;R()}},4000)}
+  else{const id=S.mg.pid;inv('data_delete_project',{id}).then(r=>{S.sheet=null;S.mg=null;delete S.sessions['db'+id];delete S.draft['db'+id];return loadDb().then(()=>{toast(r.overwritten?'Project deleted and overwritten on disk':'Project deleted, but the file could not be compacted.');R()})}).catch(x=>toast(String(x)));return}}
+ else if(a==='ailog'){S.al={load:true};S.sheet='ailog';R();inv('data_ai_log',{limit:30}).then(r=>{S.al={load:false,...r};R()}).catch(x=>{S.al={load:false,entries:[],err:String(x)};R()});return}
+ else if(a==='ailogclr'){inv('data_ai_log_clear').then(()=>{S.al={load:false,entries:[],month:{requests:0,in_tok:0,out_tok:0,failed:0}};toast('Log cleared');R()}).catch(x=>toast(String(x)));return}
+ else if(a==='encon'){if(S.eb)return;if(armed('on')){S.eb=true;R();
+   inv('enc_enable').then(r=>{S.ek=r.recovery_key;S.eb=false;S.sheet='reckey';return Promise.all([loadEnc(),loadDb()])}).then(R).catch(x=>{S.eb=false;S.eerr=String(x);loadEnc().then(R)});return}}
+ else if(a==='encoff'){if(S.eb)return;if(armed('off')){S.eb=true;R();
+   inv('enc_disable').then(()=>{S.eb=false;toast('Encryption is off');return Promise.all([loadEnc(),loadDb()])}).then(R).catch(x=>{S.eb=false;S.eerr=String(x);loadEnc().then(R)});return}}
+ else if(a==='reckey'){inv('enc_recovery_key').then(k=>{S.ek=k;S.sheet='reckey';R()}).catch(x=>{S.eerr=String(x);R()});return}
+ else if(a==='copykey'){navigator.clipboard.writeText(S.ek||'').then(()=>toast('Copied. Paste it into your password manager, then clear clipboard history.')).catch(()=>toast('Could not copy. Select the key and copy it yourself.'));return}
+ else if(a==='keydone'){S.ek=null;S.sheet=null}
+ else if(a==='delbak'){if(armed('bak')){inv('enc_delete_backups').then(r=>{toast(r.deleted?'Backup erased':'No backup found');return loadEnc()}).then(R).catch(x=>{S.eerr=String(x);R()});return}}
+ else if(a==='det')S.detect=true;
+ else if(a==='dyes'){S.openAct=null;S.proj='thesis';S.anim='swap';S.detect=false;S.sheet=null;toast('Switched to Thesis, Chapter 3')}
+ else if(a==='dno')S.detect=false;
+ else if(a==='th'){S.set.theme=b.dataset.k;save();theme()}
+ else if(a==='reset'){S.set={...D};save();theme();toast('Settings reset')}
+ else if(a==='clr'){S.thoughts=[];save();toast('Saved thoughts deleted')}
+ R();if(S.sheet==='thought')setTimeout(()=>$('#tt')&&$('#tt').focus({preventScroll:true}),380)});
+sb.addEventListener('keydown',e=>{const a={qc:'qsave',np:'newp',si:'dostart',ei:'msave'}[e.target.id];if(e.key!=='Enter'||e.isComposing||!a)return;e.preventDefault();const btn=sb.querySelector('[data-a="'+a+'"]');if(btn)btn.click()});
+sb.addEventListener('input',e=>{if(e.target.id==='qc'){S.draft[S.proj]=e.target.value;return}if((e.target.dataset.n||'').startsWith('ai-')){aiCfg();return}if(e.target.dataset.n==='dc-ret'){const v=+e.target.value;inv('data_set_config',{retentionDays:v}).then(r=>{S.dc.retention=v;toast(r.forgotten?r.forgotten+' old window list'+(r.forgotten===1?'':'s')+' forgotten':'Saved');return r.forgotten?loadDb():null}).then(R).catch(x=>{toast(String(x));loadDc().then(R)});return}if(e.target.dataset.n==='rs-launch'){const v=e.target.checked;inv('restore_set_config',{allowLaunch:v}).then(()=>{S.rs.allowLaunch=v}).catch(x=>{toast(String(x));loadRs().then(R)});return}if(e.target.dataset.n==='auto'){const on=e.target.checked;S.auto=on;if(T)T.core.invoke('set_autostart',{on}).catch(()=>{toast('Could not change startup setting');S.auto=!on;R()});return}const k=e.target.dataset.s;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:e.target.type==='range'?+e.target.value:e.target.value;S.set[k]=v;save();theme();sync();const l=$('#v-'+k);if(l)l.textContent=v+(k==='zone'?' px':' ms')});
+sb.addEventListener('mouseenter',()=>clearTimeout(tHide));
+sb.addEventListener('mouseleave',()=>{if(S.pinned||S.sheet||sb.contains(document.activeElement))return;tHide=setTimeout(()=>hide(),S.set.hide)});
+edge.addEventListener('mouseenter',()=>{if(!S.set.edge||S.open||Date.now()-last<S.set.cd)return;tShow=setTimeout(show,S.set.delay)});
+edge.addEventListener('mouseleave',()=>clearTimeout(tShow));
+$('#desk').addEventListener('click',e=>{if(e.target.closest('#openbtn')){show()}else hide()});
+document.addEventListener('keydown',e=>{
+ if(e.altKey&&e.key.toLowerCase()==='w'){e.preventDefault();S.open?hide(true):show()}
+ else if(e.key==='Escape'){if(S.sheet){S.sheet=null;R()}else hide(true)}});
+const T=window.__TAURI__;
+function sync(){if(!T)return;const s=S.set;T.core.invoke('apply_settings',{edge:s.edge,zone:s.zone,delay:s.delay,cd:s.cd});T.core.invoke('set_privacy',{paused:s.paused,excl:String(s.excl).split(',').map(x=>x.trim()).filter(Boolean)})}
+if(T){document.body.classList.add('native');T.event.listen('wc-show',()=>show());T.event.listen('wc-toggle',()=>S.open?hide(true):show());
+ document.addEventListener('focusin',e=>{if(e.target.matches('input[type=text],input[type=password],textarea'))T.core.invoke('set_activate',{on:true})});
+ T.core.invoke('get_autostart').then(v=>{S.auto=v;R()}).catch(()=>{});sync();loadRs();loadDc();loadEnc();loadAi().then(loadDb).then(R).then(()=>{if(S.open)autoBrief()}).catch(()=>{})}
+if(!T)S.ready=true;
+theme();R();
+</script>
+</body>
+</html>
